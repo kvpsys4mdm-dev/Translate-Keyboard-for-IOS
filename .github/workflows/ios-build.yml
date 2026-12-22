@@ -36,6 +36,50 @@ jobs:
           "
           npx expo prebuild --platform ios --non-interactive
 
+      - name: Add TranslatorKeyboard extension target via Ruby xcodeproj
+        run: |
+          gem install xcodeproj --no-document
+          cp -r TranslatorKeyboard build-app/ios/TranslatorKeyboard
+          ruby -e '
+            require "xcodeproj"
+
+            project_path = Dir.glob("build-app/ios/*.xcodeproj").first
+            project = Xcodeproj::Project.open(project_path)
+            app_target = project.targets.find { |t| t.product_type == "com.apple.product-type.application" }
+
+            ext_name = "TranslatorKeyboard"
+            ext_target = project.new_target(:app_extension, ext_name, :ios, "15.1")
+
+            ext_group = project.main_group.new_group(ext_name, ext_name)
+            swift_ref = ext_group.new_file("KeyboardViewController.swift")
+            ext_group.new_file("Info.plist")
+
+            ext_target.source_build_phase.add_file_reference(swift_ref)
+            ext_target.add_system_framework("UIKit")
+
+            ext_target.build_configurations.each do |config|
+              s = config.build_settings
+              s["PRODUCT_NAME"] = ext_name
+              s["PRODUCT_BUNDLE_IDENTIFIER"] = "com.yourname.twowaytranslator.keyboard"
+              s["INFOPLIST_FILE"] = "#{ext_name}/Info.plist"
+              s["SWIFT_VERSION"] = "5.0"
+              s["TARGETED_DEVICE_FAMILY"] = "1,2"
+              s["SKIP_INSTALL"] = "YES"
+              s["GENERATE_INFOPLIST_FILE"] = "NO"
+              s["CURRENT_PROJECT_VERSION"] = "1"
+              s["MARKETING_VERSION"] = "1.0"
+              s["CODE_SIGN_STYLE"] = "Automatic"
+            end
+
+            app_target.add_dependency(ext_target)
+            embed_phase = app_target.new_copy_files_build_phase("Embed App Extensions")
+            embed_phase.dst_subfolder_spec = "13"
+            build_file = embed_phase.add_file_reference(ext_target.product_reference)
+            build_file.settings = { "ATTRIBUTES" => ["RemoveHeadersOnCopy"] }
+
+            project.save
+          '
+
       - name: Build unsigned Release app and package IPA
         run: |
           cd build-app/ios
