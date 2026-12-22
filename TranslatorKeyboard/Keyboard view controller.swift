@@ -146,7 +146,7 @@ class KeyboardViewController: UIInputViewController {
         loadSavedBackground()
     }
 
-    override func viewDidLayoutSubviews() {
+        override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         backgroundGradient.frame = view.bounds
     }
@@ -306,7 +306,7 @@ class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func makeCharacterKey(_ label: String) -> UIButton {
+        private func makeCharacterKey(_ label: String) -> UIButton {
         let btn = UIButton(type: .system)
         btn.setTitle(label, for: .normal)
         btn.setTitleColor(.white, for: .normal)
@@ -423,12 +423,15 @@ class KeyboardViewController: UIInputViewController {
         }
 
         let target = targets[targetIndex]
-        var comps = URLComponents(string: "https://translated.net")
-        comps?.queryItems = [
+        var comps = URLComponents()
+        comps.scheme = "https"
+        comps.host = "api.mymemory.translated.net"
+        comps.path = "/get"
+        comps.queryItems = [
             URLQueryItem(name: "q", value: String(phrase.prefix(450))),
             URLQueryItem(name: "langpair", value: "Autodetect|\(target)")
         ]
-        guard let url = comps?.url else { return }
+        guard let url = comps.url else { return }
 
         statusLabel.text = "Translating..."
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
