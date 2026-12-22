@@ -1,0 +1,61 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Scaffold Expo app and copy App.js
+        run: |
+          npx create-expo-app@latest build-app --template blank --yes
+          cp App.js build-app/App.js
+          cd build-app
+          npx expo install expo-clipboard
+          node -e "
+            const fs = require('fs');
+            const cfg = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            cfg.expo.name = 'TranslatorApp';
+            cfg.expo.slug = 'translator-app';
+            cfg.expo.ios = {
+              ...(cfg.expo.ios || {}),
+              bundleIdentifier: 'com.yourname.twowaytranslator'
+            };
+            fs.writeFileSync('app.json', JSON.stringify(cfg, null, 2));
+          "
+          npx expo prebuild --platform ios --non-interactive
+
+      - name: Build unsigned Release app and package IPA
+        run: |
+          cd build-app/ios
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -r ../../TranslatorApp-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TranslatorApp-unsigned-ipa
+          path: TranslatorApp-unsigned.ipa
